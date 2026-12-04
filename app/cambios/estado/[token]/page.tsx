@@ -12,6 +12,7 @@ type Ex = {
   label_url: string | null; label_sent_at: string | null
   dispatch_branch?: { name?: string; address?: string; locality?: string; hours?: string } | null
   return_branch?: { name?: string; address?: string; locality?: string; hours?: string } | null
+  customer_shipped?: { at: string; tracking: string | null } | null
 }
 type Resp = { ok: boolean; exchange: Ex; alias: string; cvu?: string; whatsapp: string; storeUrl?: string }
 type Step = { label: string; detail?: string; done: boolean }
@@ -189,6 +190,7 @@ export default function EstadoPage({ params }: { params: { token: string } }) {
                   <li>Despachalo en {e.dispatch_branch?.name ? <b>{e.dispatch_branch.name}</b> : 'cualquier sucursal de Correo Argentino'}{e.dispatch_branch?.address ? ` (${e.dispatch_branch.address})` : ''}.</li>
                 </ol>
                 <a href={e.label_url} className="block w-full h-[52px] rounded-xl bg-black text-white text-[15px] font-semibold leading-[52px] text-center">Descargar etiqueta</a>
+                {e.status === 'etiqueta_enviada' && <Shipped token={params.token} shipped={e.customer_shipped ?? null} onDone={load} />}
               </>
             ) : (
               <>
@@ -251,5 +253,51 @@ export default function EstadoPage({ params }: { params: { token: string } }) {
         </p>
       </main>
     </>
+  )
+}
+
+/** "Ya lo despaché": el cliente avisa (con el seguimiento si lo tiene) y el equipo lo ve en camino en el panel. */
+function Shipped({ token, shipped, onDone }: { token: string; shipped: { at: string; tracking: string | null } | null; onDone: () => Promise<void> | void }) {
+  const [open, setOpen] = useState(false)
+  const [tracking, setTracking] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  async function send() {
+    setBusy(true); setErr('')
+    try {
+      const r = await (await fetch('/api/cambios/despache', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, tracking }) })).json()
+      if (!r.ok) setErr(r.reason || 'No pudimos registrarlo.')
+      else { setOpen(false); await onDone() }
+    } catch { setErr('No pudimos conectarnos. Probá de nuevo.') }
+    setBusy(false)
+  }
+  const day = shipped ? new Date(shipped.at).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) : ''
+  if (shipped && !open) {
+    return (
+      <div className="rounded-xl bg-[#EEF6EE] text-[#2F5E33] px-3 py-2.5 text-[14px]">
+        <b>Listo, nos avisaste que lo despachaste el {day}.</b>{shipped.tracking ? ` Seguimiento ${shipped.tracking}.` : ''} Cuando llegue te mandamos la nueva.
+        {!shipped.tracking && <button type="button" className="block mt-1 underline text-[13px]" onClick={() => setOpen(true)}>Agregar el número de seguimiento</button>}
+      </div>
+    )
+  }
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="block w-full h-[48px] rounded-xl border-2 border-black text-[15px] font-semibold text-center">
+        Ya lo despaché
+      </button>
+    )
+  }
+  return (
+    <div className="space-y-2 rounded-xl border border-[#E6E6E3] p-3">
+      <label className="block">
+        <span className="block text-[13px] font-semibold mb-1.5">Número de seguimiento (opcional)</span>
+        <input className="h-12 w-full rounded-xl border border-[#D9D9D6] px-3 text-[15px] uppercase" placeholder="Está en el ticket del correo" value={tracking} onChange={(e) => setTracking(e.target.value)} />
+      </label>
+      {err && <p className="text-[13px] text-[#B42318]">{err}</p>}
+      <div className="flex gap-2">
+        <button type="button" disabled={busy} onClick={send} className="flex-1 h-12 rounded-xl bg-black text-white text-[15px] font-semibold disabled:opacity-50">{busy ? 'Enviando…' : 'Avisar que lo despaché'}</button>
+        <button type="button" disabled={busy} onClick={() => setOpen(false)} className="h-12 px-4 rounded-xl border border-[#D9D9D6] text-[14px]">Cancelar</button>
+      </div>
+    </div>
   )
 }
