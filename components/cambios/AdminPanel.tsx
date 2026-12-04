@@ -13,7 +13,7 @@ type Row = {
   id: string; code: string; status_token: string; type: string; status: string; status_label: string
   order_number: string; customer_name: string | null; email: string; phone: string | null
   zone: string; zone_label: string; shipping_option: string | null; shipping_amount: number | null
-  address: { dispatch_branch?: { name?: string; address?: string; locality?: string; province?: string; hours?: string } | null; notes?: string; branch?: string; name?: string; street?: string; floor?: string; locality?: string; city?: string; province?: string; zipcode?: string }
+  address: { dispatch_branch?: { name?: string; address?: string; locality?: string; province?: string; hours?: string } | null; return_branch?: { name?: string; address?: string; locality?: string } | null; notes?: string; branch?: string; name?: string; street?: string; floor?: string; locality?: string; city?: string; province?: string; zipcode?: string }
   items: Item[]; customer_note: string | null; receipt_url: string | null; receipt_uploaded_at: string | null
   paid_at: string | null; received_at: string | null; item_condition: string | null
   moto_date: string | null; tracking_number: string | null; dispatched_at: string | null
@@ -493,7 +493,7 @@ function ExchangeCard({ r, busy, act, reasons, reload, notify }: {
           <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mb-1">{isMoto ? 'Dirección' : 'Despacha desde'}</p>
           {isMoto
             ? <p>{a.street ? <>{a.street}{a.floor ? ` ${a.floor}` : ''}{a.locality ? ` · ${a.locality}` : ''}{a.notes ? <span className="text-gray-500"> · {a.notes}</span> : null}</> : <span className="text-gray-400">Sin cargar</span>}</p>
-            : <p>{a.dispatch_branch?.name ? <>{a.dispatch_branch.name}{a.dispatch_branch.address ? ` · ${a.dispatch_branch.address}` : ''}{a.dispatch_branch.locality ? ` · ${a.dispatch_branch.locality}` : ''}</> : <span className="text-gray-400">Sin sucursal</span>}</p>}
+            : <p>{a.return_branch?.name ? <>Retira en {a.return_branch.name}{a.return_branch.address ? ` · ${a.return_branch.address}` : ''}{a.return_branch.locality ? ` · ${a.return_branch.locality}` : ''}</> : a.dispatch_branch?.name ? <>{a.dispatch_branch.name}{a.dispatch_branch.address ? ` · ${a.dispatch_branch.address}` : ''}{a.dispatch_branch.locality ? ` · ${a.dispatch_branch.locality}` : ''}</> : <span className="text-gray-400">Sin sucursal</span>}</p>}
           {r.moto_date && <p className="mt-0.5">Moto: <b>{r.moto_date}</b></p>}
           {r.tracking_number && <p className="mt-0.5">Seguimiento: <b>{r.tracking_number}</b></p>}
         </div>

@@ -409,8 +409,8 @@ export default function CambiosPage() {
                 {needsBranch && (
                   <Card className="space-y-4">
                     <div>
-                      <h2 className="font-display text-[15px] font-bold">¿Desde qué sucursal vas a despachar?</h2>
-                      <p className="text-[13px] text-neutral-600 mt-1">Elegí la sucursal de Correo Argentino que te quede cómoda. Te mandamos la etiqueta para llevar el paquete ahí.</p>
+                      <h2 className="font-display text-[15px] font-bold">¿Dónde retirás la prenda nueva?</h2>
+                      <p className="text-[13px] text-neutral-600 mt-1">Elegí la sucursal de Correo Argentino donde te la mandamos. La tuya la despachás en cualquier sucursal con la etiqueta que te enviamos.</p>
                     </div>
                     <BranchPicker provincias={data.provincias ?? []} initialProvince={o.provinceCode ?? ''} value={branch} onChange={setBranch} />
                   </Card>
@@ -436,7 +436,7 @@ export default function CambiosPage() {
               </div>
               <p className="text-[12.5px] text-neutral-600 pt-1 leading-relaxed">
                 {zoneNow === 'correo'
-                  ? 'Te mandamos por mail la etiqueta de Correo Argentino para que despaches la prenda en la sucursal que elegiste. Cuando llega, te enviamos la nueva.'
+                  ? `Te mandamos por mail la etiqueta de Correo Argentino para que despaches la prenda en cualquier sucursal. Cuando llega, te enviamos la nueva${branch?.name ? ` a ${branch.name}` : ' a la sucursal que elegiste'}.`
                   : zoneNow === 'retiro'
                   ? 'Te confirmamos día y horario para hacer el cambio.'
                   : 'Una moto retira tu prenda y te entrega la nueva en el mismo viaje.'}

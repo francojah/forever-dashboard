@@ -21,9 +21,10 @@ export async function GET(req: Request) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { events, address, ...pub } = data
   const dispatch_branch = (address as { dispatch_branch?: unknown } | null)?.dispatch_branch ?? null
+  const return_branch = (address as { return_branch?: unknown } | null)?.return_branch ?? null
   return NextResponse.json({
     ok: true,
-    exchange: { ...pub, dispatch_branch, label_url, label_sent_at: label?.at ?? null, status_label: data.type === 'cambio' ? statusLabel(data.status, data.zone) : statusLabel(data.status, ''), zone_label: ZONE_LABEL[data.zone] ?? data.zone },
+    exchange: { ...pub, dispatch_branch, return_branch, label_url, label_sent_at: label?.at ?? null, status_label: data.type === 'cambio' ? statusLabel(data.status, data.zone) : statusLabel(data.status, ''), zone_label: ZONE_LABEL[data.zone] ?? data.zone },
     alias: CAMBIOS.alias, cvu: CAMBIOS.cvu, returnAddress: CAMBIOS.returnAddress, whatsapp: CAMBIOS.whatsapp, storeUrl: CAMBIOS.storeUrl,
   })
 }
