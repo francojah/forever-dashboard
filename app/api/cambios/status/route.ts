@@ -22,9 +22,11 @@ export async function GET(req: Request) {
   const { events, address, ...pub } = data
   const dispatch_branch = (address as { dispatch_branch?: unknown } | null)?.dispatch_branch ?? null
   const return_branch = (address as { return_branch?: unknown } | null)?.return_branch ?? null
+  const sh = (Array.isArray(events) ? events : []).filter((e: { type?: string; at?: string }) => e?.type === 'customer_shipped' && e.at).pop() as { at: string; detail?: string | null } | undefined
+  const customer_shipped = sh ? { at: sh.at, tracking: (sh.detail || '').match(/seguimiento ([A-Z0-9-]+)/)?.[1] ?? null } : null
   return NextResponse.json({
     ok: true,
-    exchange: { ...pub, dispatch_branch, return_branch, label_url, label_sent_at: label?.at ?? null, status_label: data.type === 'cambio' ? statusLabel(data.status, data.zone) : statusLabel(data.status, ''), zone_label: ZONE_LABEL[data.zone] ?? data.zone },
+    exchange: { ...pub, dispatch_branch, return_branch, customer_shipped, label_url, label_sent_at: label?.at ?? null, status_label: data.type === 'cambio' ? statusLabel(data.status, data.zone) : statusLabel(data.status, ''), zone_label: ZONE_LABEL[data.zone] ?? data.zone },
     alias: CAMBIOS.alias, cvu: CAMBIOS.cvu, returnAddress: CAMBIOS.returnAddress, whatsapp: CAMBIOS.whatsapp, storeUrl: CAMBIOS.storeUrl,
   })
 }
