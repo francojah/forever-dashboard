@@ -7,7 +7,7 @@ export type ExchangeRow = {
   order_number: string; customer_name: string | null; email: string; phone: string | null
   zone: string; shipping_amount: number | null
   items: { name: string; variant_label: string; new_variant_label?: string | null; new_product_name?: string | null; price_diff?: number | null; quantity: number }[]
-  address?: { dispatch_branch?: { name?: string; address?: string; locality?: string } | null } | null
+  address?: { dispatch_branch?: { name?: string; address?: string; locality?: string } | null; return_branch?: { name?: string; address?: string; locality?: string } | null } | null
   moto_date?: string | null; tracking_number?: string | null; item_condition?: string | null
 }
 
@@ -46,13 +46,18 @@ Alias: <b>${esc(CAMBIOS.alias)}</b><br/>CVU: <b>${esc(CAMBIOS.cvu)}</b><br/>Conc
 
 function branchText(r: ExchangeRow) {
   const b = r.address?.dispatch_branch
-  return b?.name ? ` desde <b>${esc(b.name)}</b>${b.address ? ` (${esc(b.address)})` : ''}` : ' en la sucursal que elegiste'
+  return b?.name ? ` desde <b>${esc(b.name)}</b>${b.address ? ` (${esc(b.address)})` : ''}` : ' en cualquier sucursal de Correo Argentino'
+}
+
+function returnText(r: ExchangeRow) {
+  const b = r.address?.return_branch
+  return b?.name ? ` a <b>${esc(b.name)}</b>${b.address ? ` (${esc(b.address)})` : ''}` : ''
 }
 
 function nextStepAfterPay(r: ExchangeRow) {
   return isMoto(r)
     ? `<p>Coordinamos la moto: pasa por tu domicilio, <b>retira la prenda y te entrega la nueva en el mismo viaje</b>. ${DISPATCH} Te avisamos el día por este medio.</p>`
-    : `<p><b>Estado: pendiente de recibir etiqueta.</b> Te vamos a enviar por mail la etiqueta de Correo Argentino para que despaches la prenda${branchText(r)}. Cuando la recibamos, te mandamos la nueva. ${DISPATCH}</p>`
+    : `<p><b>Estado: pendiente de recibir etiqueta.</b> Te vamos a enviar por mail la etiqueta de Correo Argentino para que despaches la prenda${branchText(r)}. Cuando la recibamos, te mandamos la nueva${returnText(r)}. ${DISPATCH}</p>`
 }
 
 export function buildEmail(kind: EmailKind, r: ExchangeRow): { subject: string; html: string; text: string } {
@@ -208,7 +213,7 @@ export function whatsappText(kind: EmailKind, r: ExchangeRow): string {
     pago_confirmado: moto
       ? `${first}! Confirmamos tu pago. La moto retira tu prenda y te entrega la nueva en el mismo viaje. Despachamos los lunes, te avisamos el día.`
       : `${first}! Confirmamos tu pago. Estado: pendiente de recibir etiqueta. En breve te mandamos la etiqueta de Correo Argentino para que despaches la prenda.`,
-    etiqueta: `${first}! Ya tenés la etiqueta para despachar tu cambio ${r.code}: descargala acá, imprimila, pegala en el paquete y despachalo en la sucursal de Correo Argentino que elegiste.`,
+    etiqueta: `${first}! Ya tenés la etiqueta para despachar tu cambio ${r.code}: descargala acá, imprimila, pegala en el paquete y despachalo en ${r.address?.dispatch_branch?.name ? 'la sucursal de Correo Argentino que elegiste' : 'cualquier sucursal de Correo Argentino'}.`,
     prenda_recibida: moto
       ? `${first}! Listo, cambio hecho. ¡Gracias!`
       : `${first}! Recibimos tu prenda. Tu cambio sale el próximo lunes por Correo Argentino.`,

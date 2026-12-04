@@ -3,14 +3,14 @@
 import { useEffect, useState } from 'react'
 import { inputCls, selectCls } from './ui'
 
-export type Branch = { name: string; address: string; locality: string; province: string; hours: string }
+export type Branch = { name: string; address: string; locality: string; province: string; hours: string; provinceCode?: string; cp?: string }
 type Localidad = { id: string; nombre: string; cp: string }
 type Sucursal = { name: string; address: string; locality: string; hours: string }
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 /**
- * Elegir desde qué sucursal de Correo Argentino va a despachar el cliente:
+ * Elegir en qué sucursal de Correo Argentino retira el cliente la prenda nueva (le llega una sola al equipo):
  * provincia → localidad → sucursal. Si el buscador del correo no responde, se escribe a mano.
  */
 export default function BranchPicker({ provincias, initialProvince, value, onChange }: {
@@ -74,12 +74,12 @@ export default function BranchPicker({ provincias, initialProvince, value, onCha
   if (manual) {
     return (
       <div className="space-y-2">
-        <p className="text-[13px] text-neutral-600">No pudimos cargar el listado del correo. Escribí la sucursal desde donde vas a despachar (nombre o dirección y localidad).</p>
+        <p className="text-[13px] text-neutral-600">No pudimos cargar el listado del correo. Escribí la sucursal donde querés retirar la prenda nueva (nombre o dirección y localidad).</p>
         <input className={inputCls} placeholder="Ej: Sucursal Caballito, Av. Rivadavia 5050" value={manualText}
           onChange={(e) => {
             setManualText(e.target.value)
             const t = e.target.value.trim()
-            onChange(t.length >= 3 ? { name: t, address: '', locality: '', province: provName, hours: '' } : null)
+            onChange(t.length >= 3 ? { name: t, address: '', locality: '', province: provName, hours: '', provinceCode: prov, cp: '' } : null)
           }} />
       </div>
     )
@@ -128,7 +128,7 @@ export default function BranchPicker({ provincias, initialProvince, value, onCha
 
       {loc && sucs && (
         <div>
-          <span className="block text-[13px] font-semibold mb-1.5">Sucursal donde vas a despachar</span>
+          <span className="block text-[13px] font-semibold mb-1.5">Sucursal donde retirás la prenda nueva</span>
           {sucs.length === 0 && <p className="text-[13px] text-neutral-500">No hay sucursales en esa localidad. Elegí otra cercana.</p>}
           {sucs.length > 8 && (
             <input className={`${inputCls} mb-2`} placeholder="Buscar por nombre o calle" value={sq} onChange={(e) => setSq(e.target.value)} />
@@ -139,7 +139,7 @@ export default function BranchPicker({ provincias, initialProvince, value, onCha
               return (
                 <li key={`${s.name}|${s.address}`}>
                   <button type="button"
-                    onClick={() => onChange({ name: s.name, address: s.address, locality: s.locality || loc.nombre, province: provName, hours: s.hours })}
+                    onClick={() => onChange({ name: s.name, address: s.address, locality: s.locality || loc.nombre, province: provName, hours: s.hours, provinceCode: prov, cp: loc.cp })}
                     className={`w-full text-left rounded-xl border px-4 py-3 transition-colors ${selected ? 'border-black bg-[#FBF6EA]' : 'border-[#E6E6E3] bg-white'}`}>
                     <span className="flex items-start justify-between gap-3">
                       <span className="min-w-0">

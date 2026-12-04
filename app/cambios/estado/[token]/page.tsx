@@ -11,6 +11,7 @@ type Ex = {
   created_at: string; paid_at: string | null; received_at: string | null; dispatched_at: string | null
   label_url: string | null; label_sent_at: string | null
   dispatch_branch?: { name?: string; address?: string; locality?: string; hours?: string } | null
+  return_branch?: { name?: string; address?: string; locality?: string; hours?: string } | null
 }
 type Resp = { ok: boolean; exchange: Ex; alias: string; cvu?: string; whatsapp: string; storeUrl?: string }
 type Step = { label: string; detail?: string; done: boolean }
@@ -50,9 +51,9 @@ function buildSteps(e: Ex): Step[] {
   return [
     { label: 'Pedido de cambio recibido', done: true },
     { label: 'Pago confirmado', detail: 'Transferí el total y subí el comprobante (arriba).', done: !!e.paid_at },
-    { label: e.label_sent_at ? 'Etiqueta recibida' : 'Pendiente de recibir etiqueta', detail: 'Te mandamos por mail la etiqueta de Correo Argentino para que despaches la prenda en la sucursal que elegiste.', done: !!e.label_sent_at },
-    { label: 'Recibimos tu prenda', detail: e.dispatch_branch?.name ? `Despachá el paquete en ${e.dispatch_branch.name}. Cuando llega, preparamos la nueva.` : 'Despachá el paquete en la sucursal de Correo Argentino. Cuando llega, preparamos la nueva.', done: !!e.received_at },
-    { label: 'Te enviamos la nueva', detail: e.tracking_number ? `Seguimiento: ${e.tracking_number}` : `Despachamos los cambios los lunes.`, done: !!e.dispatched_at },
+    { label: e.label_sent_at ? 'Etiqueta recibida' : 'Pendiente de recibir etiqueta', detail: `Te mandamos por mail la etiqueta de Correo Argentino para que despaches la prenda ${e.dispatch_branch?.name ? 'en la sucursal que elegiste' : 'en cualquier sucursal'}.`, done: !!e.label_sent_at },
+    { label: 'Recibimos tu prenda', detail: e.dispatch_branch?.name ? `Despachá el paquete en ${e.dispatch_branch.name}. Cuando llega, preparamos la nueva.` : 'Despachá el paquete en cualquier sucursal de Correo Argentino. Cuando llega, preparamos la nueva.', done: !!e.received_at },
+    { label: 'Te enviamos la nueva', detail: e.tracking_number ? `Seguimiento: ${e.tracking_number}` : `${e.return_branch?.name ? `Va a ${e.return_branch.name}${e.return_branch.address ? ` (${e.return_branch.address})` : ''}. Llevá tu DNI. ` : ''}Despachamos los cambios los lunes.`, done: !!e.dispatched_at },
   ]
 }
 
@@ -185,7 +186,7 @@ export default function EstadoPage({ params }: { params: { token: string } }) {
                 <ol className="text-[14px] text-neutral-700 space-y-1.5 list-decimal pl-5">
                   <li>Descargala e imprimila.</li>
                   <li>Pegala en el paquete con la prenda.</li>
-                  <li>Despachalo en {e.dispatch_branch?.name ? <b>{e.dispatch_branch.name}</b> : 'la sucursal de Correo Argentino que elegiste'}{e.dispatch_branch?.address ? ` (${e.dispatch_branch.address})` : ''}.</li>
+                  <li>Despachalo en {e.dispatch_branch?.name ? <b>{e.dispatch_branch.name}</b> : 'cualquier sucursal de Correo Argentino'}{e.dispatch_branch?.address ? ` (${e.dispatch_branch.address})` : ''}.</li>
                 </ol>
                 <a href={e.label_url} className="block w-full h-[52px] rounded-xl bg-black text-white text-[15px] font-semibold leading-[52px] text-center">Descargar etiqueta</a>
               </>

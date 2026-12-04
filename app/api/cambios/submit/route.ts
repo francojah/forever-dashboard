@@ -6,7 +6,7 @@ import { REASONS } from '@/lib/cambios/config'
 import { supabaseAdmin } from '@/lib/cambios/tiendanube'
 import type { ExchangeRow } from '@/lib/cambios/email'
 import { notifyTeam } from '@/lib/cambios/notify'
-import { ZONE_LABEL } from '@/lib/cambios/config'
+import { PROVINCIAS, ZONE_LABEL, provinceCode } from '@/lib/cambios/config'
 
 export const dynamic = 'force-dynamic'
 
@@ -88,13 +88,19 @@ export async function POST(req: Request) {
     }
 
     if (type === 'cambio' && r.zone === 'correo') {
-      // Correo: el cliente elige desde qué sucursal despacha
+      // Correo: el cliente elige UNA sucursal donde retira la prenda nueva (la suya la despacha en cualquiera con la etiqueta).
+      // Se guarda como return_branch/return_to, el formato que lee el panel de Faro ("Devolver a").
       const b = (body.branch ?? {}) as Record<string, unknown>
       const name = str(b.name, 140)
-      if (name.length < 3) return NextResponse.json({ ok: false, reason: 'Elegí la sucursal de Correo Argentino desde donde vas a despachar.' })
+      if (name.length < 3) return NextResponse.json({ ok: false, reason: 'Elegí la sucursal de Correo Argentino donde retirás la prenda nueva.' })
+      const code = str(b.provinceCode, 2).toUpperCase()
+      const provCode = PROVINCIAS.some((p) => p.code === code) ? code : provinceCode(str(b.province, 60))
+      const provName = PROVINCIAS.find((p) => p.code === provCode)?.name || str(b.province, 60)
+      const cp = str(b.cp, 12).replace(/\D/g, '').slice(0, 4) || String(c.address.zipcode || '').replace(/\D/g, '').slice(0, 4)
       address = {
         ...c.address,
-        dispatch_branch: { name, address: str(b.address, 160), locality: str(b.locality, 100), province: str(b.province, 60), hours: str(b.hours, 120) },
+        return_to: { province: provName, province_code: provCode, zipcode: cp, changed: provCode !== provinceCode(c.address.province) },
+        return_branch: { name, address: str(b.address, 160), locality: str(b.locality, 100), hours: str(b.hours, 160), by: 'cliente' },
       }
     }
     const row = {
