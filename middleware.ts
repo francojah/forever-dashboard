@@ -8,7 +8,7 @@ export async function middleware(request: NextRequest) {
   const host = (request.headers.get('host') || '').toLowerCase()
   if (host.startsWith(CAMBIOS_HOST_PREFIX)) {
     const p = request.nextUrl.pathname
-    if (p === '/') return NextResponse.rewrite(new URL('/cambios', request.url))
+    if (p === '/') { const u = request.nextUrl.clone(); u.pathname = '/cambios'; return NextResponse.rewrite(u) }
     if (p === '/admin') return NextResponse.rewrite(new URL('/cambios/admin', request.url))
     if (p === '/cambios' || p.startsWith('/cambios/') || p.startsWith('/api/cambios/')) return NextResponse.next()
     return NextResponse.redirect(new URL('/', request.url))

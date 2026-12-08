@@ -4,6 +4,9 @@ import type { ReactNode } from 'react'
 
 export const GOLD = '#B8892B'
 
+/** Último cambio consultado en este dispositivo (localStorage). */
+export const LAST_KEY = 'fb_cambio_ultimo'
+
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <section className={`bg-white rounded-2xl border border-[#E6E6E3] p-4 sm:p-5 ${className}`}>{children}</section>
 }
@@ -51,13 +54,7 @@ export function waLink(phone: string, text?: string) {
   return `https://wa.me/${phone}${text ? `?text=${encodeURIComponent(text)}` : ''}`
 }
 
-/** Próximo lunes (estrictamente después de hoy) en formato "lunes 6/10". */
-export function nextMondayLabel(from: Date = new Date()) {
-  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate())
-  const add = ((8 - d.getDay()) % 7) || 7
-  d.setDate(d.getDate() + add)
-  return `lunes ${d.getDate()}/${d.getMonth() + 1}`
-}
+export { nextMondayLabel } from '@/lib/cambios/steps'
 
 /** Separa "Negro / M" en color y talle (el orden varía según el producto). */
 const SIZE_RE = /^(XXS|XS|S|M|L|XL|XXL|XXXL|2XL|3XL|4XL|\d{1,2}|U|Único|Unico)$/i

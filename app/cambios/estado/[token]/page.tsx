@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Card, Btn, ErrorBox, money, waLink, nextMondayLabel } from '../../ui'
+import { Card, Btn, ErrorBox, money, waLink, nextMondayLabel, LAST_KEY } from '../../ui'
+import { buildSteps } from '@/lib/cambios/steps'
 
 type Ex = {
   code: string; type: string; status: string; status_label: string; order_number: string; customer_name: string | null
@@ -15,49 +16,6 @@ type Ex = {
   customer_shipped?: { at: string; tracking: string | null } | null
 }
 type Resp = { ok: boolean; exchange: Ex; alias: string; cvu?: string; whatsapp: string; storeUrl?: string }
-type Step = { label: string; detail?: string; done: boolean }
-
-const isMoto = (e: Ex) => e.zone === 'caba' || e.zone === 'moto_gba'
-
-function buildSteps(e: Ex): Step[] {
-  const monday = nextMondayLabel()
-  if (e.type !== 'cambio') {
-    return [
-      { label: 'Solicitud recibida', done: true },
-      { label: 'Te contactamos por WhatsApp', done: e.status === 'resuelto' },
-    ]
-  }
-  if (isMoto(e)) {
-    return [
-      { label: 'Pedido de cambio recibido', done: true },
-      { label: 'Pago confirmado', detail: 'Transferí el total y subí el comprobante (arriba).', done: !!e.paid_at },
-      {
-        label: 'Coordinamos la moto',
-        detail: e.moto_date
-          ? `Pasa ${e.moto_date}. Retira tu prenda y te entrega la nueva en el mismo viaje.`
-          : `Una moto retira tu prenda y te entrega la nueva en el mismo viaje. Despachamos los lunes (próximo: ${monday}).`,
-        done: !!e.dispatched_at,
-      },
-      { label: 'Cambio entregado', done: !!e.received_at },
-    ]
-  }
-  if (e.zone === 'retiro') {
-    return [
-      { label: 'Pedido de cambio recibido', done: true },
-      { label: 'Coordinamos día y horario', detail: e.moto_date ? `Te esperamos ${e.moto_date}.` : undefined, done: !!e.dispatched_at },
-      { label: 'Cambio realizado', done: !!e.received_at },
-    ]
-  }
-  // Correo Argentino
-  return [
-    { label: 'Pedido de cambio recibido', done: true },
-    { label: 'Pago confirmado', detail: 'Transferí el total y subí el comprobante (arriba).', done: !!e.paid_at },
-    { label: e.label_sent_at ? 'Etiqueta recibida' : 'Pendiente de recibir etiqueta', detail: `Te mandamos por mail la etiqueta de Correo Argentino para que despaches la prenda ${e.dispatch_branch?.name ? 'en la sucursal que elegiste' : 'en cualquier sucursal'}.`, done: !!e.label_sent_at },
-    { label: 'Recibimos tu prenda', detail: e.dispatch_branch?.name ? `Despachá el paquete en ${e.dispatch_branch.name}. Cuando llega, preparamos la nueva.` : 'Despachá el paquete en cualquier sucursal de Correo Argentino. Cuando llega, preparamos la nueva.', done: !!e.received_at },
-    { label: 'Te enviamos la nueva', detail: e.tracking_number ? `Seguimiento: ${e.tracking_number}` : `${e.return_branch?.name ? `Va a ${e.return_branch.name}${e.return_branch.address ? ` (${e.return_branch.address})` : ''}. Llevá tu DNI. ` : ''}Despachamos los cambios los lunes.`, done: !!e.dispatched_at },
-  ]
-}
-
 export default function EstadoPage({ params }: { params: { token: string } }) {
   const [data, setData] = useState<Resp | null>(null)
   const [notFound, setNotFound] = useState(false)
@@ -71,7 +29,16 @@ export default function EstadoPage({ params }: { params: { token: string } }) {
     try {
       const res = await fetch(`/api/cambios/status?token=${encodeURIComponent(params.token)}`, { cache: 'no-store' })
       const j = await res.json()
-      if (!j.ok) setNotFound(true); else setData(j)
+      if (!j.ok) setNotFound(true)
+      else {
+        setData(j)
+        // Recordamos el último cambio en este dispositivo: la portada ofrece retomarlo con un toque
+        try {
+          const x = j.exchange as Ex
+          if (x.status === 'cancelado' || x.status === 'resuelto' || x.received_at) localStorage.removeItem(LAST_KEY)
+          else localStorage.setItem(LAST_KEY, JSON.stringify({ token: params.token, code: x.code, label: x.status_label, at: Date.now() }))
+        } catch { /* modo privado o webview sin storage */ }
+      }
     } catch { setNotFound(true) }
   }
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
