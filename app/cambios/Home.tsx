@@ -45,10 +45,17 @@ export default function Home(p: {
         if (l?.token && Date.now() - (l.at || 0) < 60 * 86400000) setLast(l)
       }
     } catch { /* sin storage */ }
+    // Respaldo: si el servidor no recibió la query (rewrite del dominio), la leemos acá
+    const fromUrl = modeFromUrl()
+    if (fromUrl !== 'inicio') setModeState(fromUrl)
+    try {
+      const orden = new URLSearchParams(window.location.search).get('orden')
+      if (orden && !p.orderNumber) p.setOrderNumber(orden.replace(/[^0-9]/g, '').slice(0, 12))
+    } catch { /* sin URLSearchParams */ }
     const onPop = () => setModeState(modeFromUrl())
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   function go(m: Mode) {
     p.setError(''); setTErr('')
