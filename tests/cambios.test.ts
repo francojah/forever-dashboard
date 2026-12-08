@@ -93,3 +93,32 @@ describe('plazo', () => {
     expect(checkEligibility(base({ shipped_at: null, shipping_status: 'unpacked' }), 'caba').ok).toBe(false)
   })
 })
+
+import { parseTrackQuery, progressOf, buildSteps } from '../lib/cambios/steps'
+
+describe('Seguir mi cambio', () => {
+  it('reconoce número de orden y código de cambio', () => {
+    expect(parseTrackQuery('1351')).toEqual({ kind: 'order', number: '1351' })
+    expect(parseTrackQuery(' #1351 ')).toEqual({ kind: 'order', number: '1351' })
+    expect(parseTrackQuery('cb-1048')).toEqual({ kind: 'code', code: 'CB-1048' })
+    expect(parseTrackQuery('CB 1048')).toEqual({ kind: 'code', code: 'CB-1048' })
+    expect(parseTrackQuery('CB1048')).toEqual({ kind: 'code', code: 'CB-1048' })
+    expect(parseTrackQuery('hola')).toBeNull()
+    expect(parseTrackQuery('')).toBeNull()
+  })
+  const base = { type: 'cambio', status: 'pendiente_pago', zone: 'correo', paid_at: null, received_at: null, dispatched_at: null, moto_date: null, tracking_number: null, label_sent_at: null }
+  it('avance por Correo: recién pedido → 1 de 5', () => {
+    expect(progressOf(base)).toEqual({ done: 1, total: 5, current: 'Pago confirmado' })
+  })
+  it('avance por Correo con etiqueta → 3 de 5', () => {
+    const p = progressOf({ ...base, status: 'etiqueta_enviada', paid_at: 'x', label_sent_at: 'y' })
+    expect(p.done).toBe(3); expect(p.current).toBe('Recibimos tu prenda')
+  })
+  it('moto entregada → completo', () => {
+    const p = progressOf({ ...base, zone: 'caba', paid_at: 'a', dispatched_at: 'b', received_at: 'c' })
+    expect(p).toEqual({ done: 4, total: 4, current: null })
+  })
+  it('los pasos de moto son 4', () => {
+    expect(buildSteps({ ...base, zone: 'moto_gba' })).toHaveLength(4)
+  })
+})
