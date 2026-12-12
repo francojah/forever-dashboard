@@ -41,7 +41,12 @@ export async function tnGet<T>(path: string): Promise<T | null> {
     cache: 'no-store',
   })
   if (res.status === 404) return null
-  if (!res.ok) throw new Error(`Tiendanube HTTP ${res.status}`)
+  if (!res.ok) {
+    let body = ''
+    try { body = (await res.text()).slice(0, 300) } catch { /* nada */ }
+    console.error('[tn]', res.status, path.split('?')[0], 'allowlist=' + (res.headers.get('x-ip-allowlist') || '-'), 'ip=' + (res.headers.get('x-ip-allowlist-client-ip') || '-'), body)
+    throw new Error(`Tiendanube HTTP ${res.status}`)
+  }
   return (await res.json()) as T
 }
 
