@@ -32,6 +32,23 @@ async function getTNCredentials() {
 }
 
 export async function tnGet<T>(path: string): Promise<T | null> {
+  // Desde dic-2026 Tiendanube solo acepta IPs permitidas: las lecturas pasan por Faro (que sí está en la lista).
+  const proxyKey = process.env.CAMBIOS_PROXY_KEY
+  if (proxyKey) {
+    const base = process.env.CAMBIOS_PROXY_URL || 'https://app.faroventas.com/api/cambios/forever/tn-read'
+    const r = await fetch(base, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-proxy-key': proxyKey },
+      body: JSON.stringify({ path }),
+      cache: 'no-store',
+    })
+    const j = (await r.json().catch(() => null)) as { ok?: boolean; data?: T | null; reason?: string } | null
+    if (!r.ok || !j?.ok) {
+      console.error('[tn-proxy]', r.status, path.split('?')[0], j?.reason || '')
+      throw new Error(`Tiendanube (vía Faro) HTTP ${r.status}`)
+    }
+    return (j.data ?? null) as T | null
+  }
   const { token, userId } = await getTNCredentials()
   const res = await fetch(`${TN_API}/${userId}/${path}`, {
     headers: {
