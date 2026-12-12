@@ -18,17 +18,6 @@ export function supabaseAdmin() {
 }
 
 async function getTNCredentials() {
-  // 1) Conexión vigente de Faro (tabla connections). El token viejo de app_config quedó revocado (403) en dic-2026.
-  const storeId = process.env.TIENDANUBE_USER_ID || '4250257'
-  try {
-    const { data } = await supabaseAdmin()
-      .from('connections').select('access_token, external_id')
-      .eq('provider', 'tiendanube').eq('external_id', storeId).eq('status', 'ok')
-      .order('updated_at', { ascending: false }).limit(1)
-    const c = data?.[0]
-    if (c?.access_token) return { token: c.access_token as string, userId: String(c.external_id) }
-  } catch { /* sigue con app_config */ }
-  // 2) Credenciales históricas
   try {
     const { data } = await supabaseAdmin()
       .from('app_config').select('value').eq('key', 'tiendanube_credentials').single()
