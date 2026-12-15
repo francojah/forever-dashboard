@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { classifyZone, shippingAmount, checkEligibility, deliveryOptions, recommendedOption } from '../lib/cambios/logic'
 import { partidoFromText, motoMatchFromAddress } from '../lib/cambios/motoZones'
 import type { TNOrder } from '../lib/cambios/tiendanube'
+import { plazosFromConfig } from '../lib/cambios/live'
 
 const base = (o: Partial<TNOrder>): TNOrder => ({
   id: 1, number: 1351, status: 'open', payment_status: 'paid', shipping_status: 'shipped',
@@ -91,6 +92,21 @@ describe('plazo', () => {
   })
   it('no despachada → no habilita', () => {
     expect(checkEligibility(base({ shipped_at: null, shipping_status: 'unpacked' }), 'caba').ok).toBe(false)
+  })
+  it('respeta el plazo configurado en Faro (30 días habilita lo que 10 no)', () => {
+    const o = base({ shipped_at: new Date(Date.now() - 20 * 86400000).toISOString() })
+    expect(checkEligibility(o, 'caba').ok).toBe(false)
+    const r = checkEligibility(o, 'caba', plazosFromConfig({ windowDays: 30 }))
+    expect(r.ok).toBe(true)
+    const late = base({ shipped_at: new Date(Date.now() - 40 * 86400000).toISOString() })
+    const n = checkEligibility(late, 'caba', plazosFromConfig({ windowDays: 30 }))
+    expect(n.ok).toBe(false)
+    if (!n.ok) expect(n.reason).toContain('30 días')
+  })
+  it('config de Faro inválida → valores por defecto', () => {
+    expect(plazosFromConfig(null).windowDays).toBe(10)
+    expect(plazosFromConfig({ windowDays: 'x' }).windowDays).toBe(10)
+    expect(plazosFromConfig({ zones: { correo: { transitDays: 9 } } }).transitMarginDays.correo).toBe(9)
   })
 })
 

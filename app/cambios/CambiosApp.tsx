@@ -51,7 +51,7 @@ function findVariant(prod: CatProduct | undefined, color: string, size: string) 
   })
 }
 
-export default function CambiosApp({ whatsapp, storeUrl, initialMode, initialOrder }: { whatsapp: string; storeUrl: string; initialMode: Mode; initialOrder: string }) {
+export default function CambiosApp({ windowDays, whatsapp, storeUrl, initialMode, initialOrder }: { windowDays: number; whatsapp: string; storeUrl: string; initialMode: Mode; initialOrder: string }) {
   const [orderNumber, setOrderNumber] = useState(initialOrder)
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
@@ -161,7 +161,7 @@ export default function CambiosApp({ whatsapp, storeUrl, initialMode, initialOrd
   if (!data) {
     return (
       <Home
-        whatsapp={whatsapp} storeUrl={storeUrl} initialMode={initialMode}
+        windowDays={windowDays} whatsapp={whatsapp} storeUrl={storeUrl} initialMode={initialMode}
         orderNumber={orderNumber} setOrderNumber={setOrderNumber} email={email} setEmail={setEmail}
         loading={loading} error={error} setError={setError} onLookup={onLookup}
       />

@@ -20,7 +20,7 @@ type Last = { token: string; code: string; label: string; at: number }
 const GOLD = '#C9A961'
 
 export default function Home(p: {
-  whatsapp: string; storeUrl: string; initialMode: Mode
+  windowDays: number; whatsapp: string; storeUrl: string; initialMode: Mode
   orderNumber: string; setOrderNumber: (v: string) => void
   email: string; setEmail: (v: string) => void
   loading: boolean; error: string; setError: (v: string) => void
@@ -255,7 +255,7 @@ export default function Home(p: {
 
           <ul className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-[#E2DCCF] bg-[#E2DCCF] md:grid-cols-4">
             {[
-              ['M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', '10 días', 'desde que recibís tu compra'],
+              ['M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', `${p.windowDays} días`, 'desde que recibís tu compra'],
               ['M5 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM15 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM7 17H4V9h9l3 4h3v4h-2M9 9V6h4', 'Moto', 'en CABA y GBA, retira y entrega en un viaje'],
               ['M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8', 'Correo', 'Argentino a todo el país'],
               ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M9 12l2 2 4-4', 'Seguimiento', 'online en cada paso'],

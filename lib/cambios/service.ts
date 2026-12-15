@@ -1,6 +1,7 @@
 import { appendOwnerNote } from './tiendanube'
 import { sendExchangeEmail, type EmailKind, type ExchangeRow } from './email'
 import { CAMBIOS } from './config'
+import { livePlazos } from './live'
 import {
   buildCatalog, buildItems, checkEligibility, classifyZone, emailMatches, shippingAmount,
   type CatalogProduct, type LookupItem, type Zone,
@@ -27,7 +28,7 @@ export async function lookupOrder(orderNumber: string, email: string): Promise<L
     return { ok: false, reason: 'No encontramos una orden con ese número y email. Revisá que sea el mismo email con el que compraste.' }
   }
   const zone = classifyZone(order)
-  const elig = checkEligibility(order, zone)
+  const elig = checkEligibility(order, zone, await livePlazos())
   if (!elig.ok) return { ok: false, reason: elig.reason }
   const { data: active } = await supabaseAdmin()
     .from('exchanges').select('code, status_token, type, status')

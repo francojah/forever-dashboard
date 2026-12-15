@@ -76,16 +76,19 @@ export type Eligibility =
   | { ok: true; deadline: string }
   | { ok: false; reason: string }
 
-export function checkEligibility(o: TNOrder, zone: Zone): Eligibility {
+/** `plazos` viene de la configuración de Faro (ver live.ts); sin él se usan los valores por defecto. */
+export function checkEligibility(o: TNOrder, zone: Zone, plazos?: { windowDays: number; transitMarginDays: Record<string, number> }): Eligibility {
+  const windowDays = plazos?.windowDays ?? CAMBIOS.windowDays
+  const margins = plazos?.transitMarginDays ?? CAMBIOS.transitMarginDays
   if (o.status === 'cancelled') return { ok: false, reason: 'Esta orden está cancelada.' }
   if (o.payment_status !== 'paid') return { ok: false, reason: 'Esta orden todavía no figura como pagada.' }
   if (!o.shipped_at) {
     return { ok: false, reason: 'Tu pedido todavía no salió. Si querés cambiar algo antes del envío, escribinos por WhatsApp.' }
   }
-  const margin = CAMBIOS.transitMarginDays[zone] ?? 7
-  const deadline = new Date(new Date(o.shipped_at).getTime() + (CAMBIOS.windowDays + margin) * 86400000)
+  const margin = margins[zone] ?? 7
+  const deadline = new Date(new Date(o.shipped_at).getTime() + (windowDays + margin) * 86400000)
   if (Date.now() > deadline.getTime()) {
-    return { ok: false, reason: `Pasaron más de ${CAMBIOS.windowDays} días desde que recibiste el pedido. Escribinos por WhatsApp y lo vemos.` }
+    return { ok: false, reason: `Pasaron más de ${windowDays} días desde que recibiste el pedido. Escribinos por WhatsApp y lo vemos.` }
   }
   return { ok: true, deadline: deadline.toISOString() }
 }
