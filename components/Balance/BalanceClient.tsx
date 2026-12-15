@@ -4,16 +4,12 @@ import { useState, useMemo, useCallback, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import type { TNSnapshot, Snapshot } from '@/lib/supabase'
 
-// ─── Estructura de costos ─────────────────────────────────────────────────────
-// Estos son los valores DEFAULT del módulo. Se sobreescriben con lo guardado en
-// Settings (app_settings en Supabase) — tanto server-side (initialSettings prop)
-// como vía el useEffect que llama a /api/settings en el cliente.
-const UNIT_COST_DEFAULT_FALLBACK = 0       // Sin costo default — debe cargarse manualmente por producto
-const UNITS_PER_ORDER_FALLBACK   = 3       // unidades promedio por orden
-const SHIPPING_PCT_DEFAULT       = 0.10   // fallback: 10% cuando no hay dato real
-const PLATFORM_PCT_DEFAULT       = 0.012  // fallback: ~1.2% (comisión plan TN típica)
-const PACKAGING_PER_ORD_FALLBACK = 350    // ARS por orden (si settings no carga)
-const AOV_DEFAULT                = 57500  // ticket promedio estimado (AOV calculado desde TN cuando hay datos)
+import {
+  calcPnL, aggregatePnL,
+  UNIT_COST_DEFAULT_FALLBACK, UNITS_PER_ORDER_FALLBACK, SHIPPING_PCT_DEFAULT,
+  PLATFORM_PCT_DEFAULT, PACKAGING_PER_ORD_FALLBACK,
+  type Expense, type MonthData, type PnL, type PnLConfig,
+} from '@/lib/pnl'
 
 // ─── Constantes de UI ─────────────────────────────────────────────────────────
 const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
@@ -40,59 +36,12 @@ interface MonthlySummary {
   updated_at:  string
 }
 
-interface Expense {
-  id:          string
-  month:       string
-  category:    string
-  description: string
-  amount_ars:  number
-  created_at:  string
-}
-
 interface RecurringExpense {
   id:         string
   name:       string
   amount_ars: number
   category:   string
   active:     boolean
-}
-
-interface MonthData {
-  meta_spend:         number
-  tn_revenue:         number
-  tn_orders:          number
-  tn_units:           number
-  shipping_real:      number | null  // costo real shipping_cost_owner desde TN; null = usar fallback %
-  installments_real:  number | null  // costo real cuotas s/interés (payment_details.installments_cost); null = usar % estimado
-  merch_real?:        number | null  // COGS real por producto (product_costs); null = usar UNIT_COST plano
-  source:             'live' | 'saved' | 'empty'
-}
-
-interface PnL {
-  tn_revenue:        number
-  merch:             number
-  merch_is_real:     boolean   // true = merch_cost manual del mes; false = unidades × costo default
-  shipping:          number
-  shipping_is_real:  boolean   // true = costo real de TN; false = estimación porcentual
-  platform:          number
-  packaging:         number
-  cuotas_cost:       number
-  cuotas_is_real:    boolean   // true = installments_cost real de TN; false = % estimado
-  cogs:              number
-  gross_profit:      number
-  meta_spend:        number
-  ad_result:         number
-  recurring_total:   number
-  var_total:         number
-  iibb_cost:         number
-  net_result:        number
-  margin_gross:      number
-  margin_net:        number
-  roi_ads:           number   // net_result / meta_spend × 100
-  roi_negocio:       number   // net_result / total_invested × 100
-  tn_orders:         number
-  tn_units:          number
-  aov:               number
 }
 
 interface Props {
@@ -117,117 +66,6 @@ function fmt(n: number | null | undefined, opts?: { sign?: boolean }): string {
 }
 function pct(n: number) { return (n * 100).toFixed(1) + '%' }
 function mkKey(y: number, m: number) { return `${y}-${String(m).padStart(2, '0')}` }
-
-/**
- * Calcula el P&L con datos reales de TN cuando están disponibles.
- * - shipping: usa data.shipping_real (costo real a correo) o fallback shippingFallbackPct
- * - platform: usa tnCommissionPct (comisión plan TN, configurable en Ajustes)
- * - cuotas: solo sobre fracción tarjeta (cardFraction)
- */
-function calcPnL(
-  data:                MonthData,
-  varExpenses:         Expense[],
-  recurringTotal       = 0,
-  cuotasCostPct        = 0,
-  iibbRatePct          = 0,
-  cardFraction         = 1,
-  tnCommissionPct      = PLATFORM_PCT_DEFAULT * 100,
-  shippingFallbackPct  = SHIPPING_PCT_DEFAULT * 100,
-  unitCostDefault      = UNIT_COST_DEFAULT_FALLBACK,
-  packagingPerOrder    = PACKAGING_PER_ORD_FALLBACK,
-  unitsPerOrder        = UNITS_PER_ORDER_FALLBACK,
-): PnL {
-  const { tn_revenue, meta_spend, tn_orders, tn_units, shipping_real, installments_real, merch_real } = data
-  const aov    = tn_orders > 0 ? tn_revenue / tn_orders : AOV_DEFAULT
-  const units  = tn_units  > 0 ? tn_units  : tn_orders * unitsPerOrder
-  // COGS real por producto (product_costs) cuando está disponible; si no, costo configurado en Settings.
-  const merch_is_real = merch_real != null && merch_real >= 0
-  const merch  = merch_is_real ? merch_real! : units * unitCostDefault
-
-  // ── Envío: usar dato real de TN cuando esté disponible ──────────────────────
-  const shipping_is_real = shipping_real !== null && shipping_real >= 0
-  const shipping         = shipping_is_real
-    ? shipping_real!
-    : tn_revenue * (shippingFallbackPct / 100)
-
-  // ── Comisión TN del plan (separada del costo procesadora MP) ────────────────
-  const platform  = tn_revenue * (tnCommissionPct / 100)
-  const packaging = tn_orders * packagingPerOrder
-
-  // ── Cuotas s/interés: usar dato real por orden cuando esté disponible ────────
-  // installments_real = suma de payment_details.installments_cost por orden (solo pedidos con cuotas)
-  // Si no hay dato real, cae a: revenue × fracción tarjeta × cuotasCostPct %
-  const cuotas_is_real = installments_real !== null && installments_real >= 0
-  const cuotas_cost    = cuotas_is_real
-    ? installments_real!
-    : (cuotasCostPct > 0 ? tn_revenue * cardFraction * (cuotasCostPct / 100) : 0)
-
-  const cogs         = merch + shipping + platform + packaging + cuotas_cost
-  const gross_profit = tn_revenue - cogs
-  const ad_result    = gross_profit - meta_spend
-  const var_total    = varExpenses.reduce((s, e) => s + e.amount_ars, 0)
-  const iibb_cost    = tn_revenue * (iibbRatePct / 100)
-  const net_result   = ad_result - recurringTotal - var_total - iibb_cost
-
-  const total_invested = cogs + meta_spend + recurringTotal + var_total + iibb_cost
-  const roi_ads        = meta_spend > 0 ? (net_result / meta_spend) * 100 : 0
-  const roi_negocio    = total_invested > 0 ? (net_result / total_invested) * 100 : 0
-
-  return {
-    tn_revenue, merch, merch_is_real, shipping, shipping_is_real, platform, packaging,
-    cuotas_cost, cuotas_is_real, cogs, gross_profit, meta_spend, ad_result,
-    recurring_total: recurringTotal, var_total, iibb_cost, net_result,
-    margin_gross: tn_revenue > 0 ? gross_profit / tn_revenue : 0,
-    margin_net:   tn_revenue > 0 ? net_result   / tn_revenue : 0,
-    roi_ads, roi_negocio,
-    tn_orders, tn_units: units, aov,
-  }
-}
-
-function aggregatePnL(
-  months:              MonthData[],
-  allExpenses:         Expense[],
-  keys:                string[],
-  recurringTotal       = 0,
-  cuotasCostPct        = 0,
-  iibbRatePct          = 0,
-  cardFraction         = 1,
-  tnCommissionPct      = PLATFORM_PCT_DEFAULT * 100,
-  shippingFallbackPct  = SHIPPING_PCT_DEFAULT * 100,
-  unitCostDefault      = UNIT_COST_DEFAULT_FALLBACK,
-  packagingPerOrder    = PACKAGING_PER_ORD_FALLBACK,
-  unitsPerOrder        = UNITS_PER_ORDER_FALLBACK,
-): PnL {
-  // Pre-computar envío y cuotas por mes (real o fallback) antes de mergear
-  let totalShipping     = 0
-  let totalInstallments = 0
-  const merged: MonthData = {
-    meta_spend: 0, tn_revenue: 0, tn_orders: 0, tn_units: 0,
-    shipping_real:     0,   // se setea abajo como suma pre-computada
-    installments_real: 0,   // ídem
-    source: 'live',
-  }
-  months.forEach(m => {
-    merged.meta_spend += m.meta_spend
-    merged.tn_revenue += m.tn_revenue
-    merged.tn_orders  += m.tn_orders
-    merged.tn_units   += m.tn_units
-    // Envío: usa dato real si existe, fallback % si no
-    totalShipping += m.shipping_real !== null && m.shipping_real >= 0
-      ? m.shipping_real
-      : m.tn_revenue * (shippingFallbackPct / 100)
-    // Cuotas: usa dato real si existe, fallback % si no
-    totalInstallments += m.installments_real !== null && m.installments_real >= 0
-      ? m.installments_real
-      : (cuotasCostPct > 0 ? m.tn_revenue * cardFraction * (cuotasCostPct / 100) : 0)
-  })
-  merged.shipping_real     = totalShipping
-  merged.installments_real = totalInstallments
-
-  const expenses = allExpenses.filter(e => keys.includes(e.month))
-  // shippingFallbackPct = 0 y cuotasCostPct = 0 porque ya están pre-computados
-  return calcPnL(merged, expenses, recurringTotal, 0, iibbRatePct, cardFraction, tnCommissionPct, 0, unitCostDefault, packagingPerOrder, unitsPerOrder)
-}
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 function KpiCard({ label, value, sub, color }: { label: string; value: string; sub?: string; color: string }) {
@@ -320,6 +158,7 @@ export default function BalanceClient({ tnSnapshot, metaSnapshot, initialExpense
   const [cardSalesPct,        setCardSalesPct]        = useState(50)
   const [iibbRatePct,         setIibbRatePct]         = useState(0)
   const [tnCommissionPct,     setTnCommissionPct]     = useState(PLATFORM_PCT_DEFAULT * 100)
+  const [processingFeePct,    setProcessingFeePct]    = useState(0)
   const [shippingFallbackPct, setShippingFallbackPct] = useState(SHIPPING_PCT_DEFAULT * 100)
   // Costos de COGS — inicializados desde initialSettings (server-side) o fallback hardcoded
   const [unitCostDefault,   setUnitCostDefault]   = useState(initialSettings?.unit_cost_default   ?? UNIT_COST_DEFAULT_FALLBACK)
@@ -334,6 +173,7 @@ export default function BalanceClient({ tnSnapshot, metaSnapshot, initialExpense
         if (d.card_sales_pct     != null) setCardSalesPct(Number(d.card_sales_pct))
         if (d.iibb_rate_pct      != null) setIibbRatePct(Number(d.iibb_rate_pct))
         if (d.tn_commission_pct  != null) setTnCommissionPct(Number(d.tn_commission_pct))
+        if (d.processing_fee_pct != null) setProcessingFeePct(Number(d.processing_fee_pct))
         if (d.shipping_pct       != null) setShippingFallbackPct(Number(d.shipping_pct))
         if (d.unit_cost_default  != null) setUnitCostDefault(Number(d.unit_cost_default))
         if (d.packaging_per_order != null) setPackagingPerOrder(Number(d.packaging_per_order))
@@ -361,6 +201,12 @@ export default function BalanceClient({ tnSnapshot, metaSnapshot, initialExpense
     return { cardFraction: cardSalesPct / 100, cardFractionSource: 'manual' as const }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tnSnapshot, cardSalesPct])
+
+  const pnlConfig = useMemo<Partial<PnLConfig>>(() => ({
+    cuotasCostPct, iibbRatePct, cardFraction, tnCommissionPct, processingFeePct,
+    shippingFallbackPct, unitCostDefault, packagingPerOrder, unitsPerOrder,
+  }), [cuotasCostPct, iibbRatePct, cardFraction, tnCommissionPct, processingFeePct,
+       shippingFallbackPct, unitCostDefault, packagingPerOrder, unitsPerOrder])
 
   // Capital en inventario — stock de TN + costos manuales
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -551,15 +397,10 @@ export default function BalanceClient({ tnSnapshot, metaSnapshot, initialExpense
   // ── P&L for selected period ────────────────────────────────────────────────
   const pnl = useMemo(() => {
     const datas = periodKeys.map(k => getMonthData(k))
-    return aggregatePnL(datas, expenses, periodKeys,
-      recurringMonthTotal * periodKeys.length,
-      cuotasCostPct, iibbRatePct, cardFraction,
-      tnCommissionPct, shippingFallbackPct,
-      unitCostDefault, packagingPerOrder, unitsPerOrder,
-    )
-  }, [periodKeys, getMonthData, expenses, recurringMonthTotal,
-      cuotasCostPct, iibbRatePct, cardFraction, tnCommissionPct, shippingFallbackPct,
-      unitCostDefault, packagingPerOrder, unitsPerOrder])
+    return aggregatePnL(datas, expenses, periodKeys, {
+      ...pnlConfig, recurringTotal: recurringMonthTotal * periodKeys.length,
+    })
+  }, [periodKeys, getMonthData, expenses, recurringMonthTotal, pnlConfig])
 
   const periodExpenses = useMemo(
     () => expenses.filter(e => periodKeys.includes(e.month)).sort((a, b) => b.created_at.localeCompare(a.created_at)),
@@ -573,11 +414,9 @@ export default function BalanceClient({ tnSnapshot, metaSnapshot, initialExpense
       const key = mkKey(year, m)
       const data = getMonthData(key)
       const exp  = expenses.filter(e => e.month === key)
-      const p    = calcPnL(data, exp, recurringMonthTotal, cuotasCostPct, iibbRatePct, cardFraction, tnCommissionPct, shippingFallbackPct, unitCostDefault, packagingPerOrder, unitsPerOrder)
+      const p    = calcPnL(data, exp, { ...pnlConfig, recurringTotal: recurringMonthTotal })
       return { m, key, data, pnl: p }
-    }), [year, getMonthData, expenses, recurringMonthTotal,
-         cuotasCostPct, iibbRatePct, cardFraction, tnCommissionPct, shippingFallbackPct,
-         unitCostDefault, packagingPerOrder, unitsPerOrder])
+    }), [year, getMonthData, expenses, recurringMonthTotal, pnlConfig])
 
   // ── Period label ──────────────────────────────────────────────────────────
   const periodLabel = mode === 'month'
@@ -713,7 +552,7 @@ export default function BalanceClient({ tnSnapshot, metaSnapshot, initialExpense
       `Ventas brutas,${Math.round(pnl.tn_revenue)},100%`,
       `Merch (${pnl.tn_units} un prom $${pnl.tn_units > 0 ? Math.round(pnl.merch / pnl.tn_units) : 0}),-${Math.round(pnl.merch)},${pct(pnl.merch/pnl.tn_revenue)}`,
       `"${pnl.shipping_is_real ? 'Envío (real)' : `Envío (~${shippingFallbackPct.toFixed(0)}%)`}",-${Math.round(pnl.shipping)},${pct(pnl.shipping/pnl.tn_revenue)}`,
-      `"Comisión TN (${tnCommissionPct.toFixed(1)}%)",-${Math.round(pnl.platform)},${pct(pnl.platform/pnl.tn_revenue)}`,
+      `"Comisión TN + procesamiento (${(tnCommissionPct + processingFeePct).toFixed(1)}%)",-${Math.round(pnl.platform)},${pct(pnl.platform/pnl.tn_revenue)}`,
       `Packaging,-${Math.round(pnl.packaging)},${pct(pnl.packaging/pnl.tn_revenue)}`,
       `Ganancia bruta,${Math.round(pnl.gross_profit)},${pct(pnl.margin_gross)}`,
       `Gasto Meta Ads,-${Math.round(pnl.meta_spend)},${pct(pnl.meta_spend/pnl.tn_revenue)}`,
@@ -1190,10 +1029,14 @@ export default function BalanceClient({ tnSnapshot, metaSnapshot, initialExpense
                 : 'Estimación — el mes actual mostrará el costo real después del próximo sync'}
               indent />
             <PnLRow
-              label={`Comisión TN (${tnCommissionPct.toFixed(1)}% plan)`}
+              label={processingFeePct > 0
+                ? `Comisión TN + procesamiento (${(tnCommissionPct + processingFeePct).toFixed(1)}%)`
+                : `Comisión TN (${tnCommissionPct.toFixed(1)}% plan)`}
               value={-pnl.platform}
               pctVal={pnl.tn_revenue > 0 ? pnl.platform / pnl.tn_revenue : 0}
-              note="Comisión de la plataforma Tiendanube · configurá el % de tu plan en Ajustes"
+              note={processingFeePct > 0
+                ? `Plan TN ${tnCommissionPct.toFixed(1)}% + fee de procesamiento del medio de pago ${processingFeePct.toFixed(1)}%`
+                : 'Comisión de la plataforma Tiendanube · si tu medio de pago cobra un fee de procesamiento, cargalo en Ajustes'}
               indent />
             <PnLRow label={`Packaging (${pnl.tn_orders} órd × $${packagingPerOrder.toLocaleString('es-AR')})`} value={-pnl.packaging}
               pctVal={pnl.tn_revenue > 0 ? pnl.packaging / pnl.tn_revenue : 0} indent />
@@ -1257,7 +1100,7 @@ export default function BalanceClient({ tnSnapshot, metaSnapshot, initialExpense
         </table>
         <div className="px-5 py-2.5 bg-gray-50 dark:bg-zinc-800/30 border-t border-gray-100 dark:border-zinc-800">
           <p className="text-micro text-gray-400 dark:text-zinc-600">
-            Merch ${unitCostDefault.toLocaleString('es-AR')}/un × {unitsPerOrder} + envío {pnl.shipping_is_real ? 'real TN' : `~${shippingFallbackPct.toFixed(0)}%`} + TN {tnCommissionPct.toFixed(1)}% + packaging ${packagingPerOrder.toLocaleString('es-AR')}/ord{pnl.cuotas_is_real ? ' + cuotas real TN' : cuotasCostPct > 0 ? ` + cuotas ~${cuotasCostPct}% est.` : ''}
+            Merch ${unitCostDefault.toLocaleString('es-AR')}/un × {unitsPerOrder} + envío {pnl.shipping_is_real ? 'real TN' : `~${shippingFallbackPct.toFixed(0)}%`} + TN {(tnCommissionPct + processingFeePct).toFixed(1)}% + packaging ${packagingPerOrder.toLocaleString('es-AR')}/ord{pnl.cuotas_is_real ? ' + cuotas real TN' : cuotasCostPct > 0 ? ` + cuotas ~${cuotasCostPct}% est.` : ''}
           </p>
         </div>
       </div>

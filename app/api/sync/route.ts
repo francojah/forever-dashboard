@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
 import { createClient } from '@supabase/supabase-js'
+import { getThresholds } from '@/lib/thresholds'
+
+export const maxDuration = 60   // paginación de APIs externas: más de los 10s por defecto
 
 let META_TOKEN                = process.env.META_ACCESS_TOKEN || ''
 const DEFAULT_ACCOUNT_ID      = process.env.META_ACCOUNT_ID || 'act_1614288152915913'
@@ -11,31 +14,6 @@ const META_API                = 'https://graph.facebook.com/v21.0'
 
 const PURCHASE_TYPES = ['omni_purchase', 'purchase', 'offsite_conversion.fb_pixel_purchase']
 const INSIGHT_FIELDS = 'spend,impressions,clicks,ctr,frequency,actions,purchase_roas,video_play_actions,video_p50_watched_actions'
-
-// Default thresholds — overridden by app_settings in Supabase
-// Estos son solo fallbacks: el valor real proviene de Configuración > Parámetros del negocio
-const DEFAULT_BREAKEVEN_CPA = 17500
-const DEFAULT_ROAS_MIN      = 2.86
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function getThresholds(supabase: any) {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data } = await supabase
-      .from('app_settings')
-      .select('breakeven_cpa, roas_min')
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .single() as { data: { breakeven_cpa: number; roas_min: number } | null; error: unknown }
-    if (data) {
-      return {
-        breakeven_cpa: Number(data.breakeven_cpa) || DEFAULT_BREAKEVEN_CPA,
-        roas_min:      Number(data.roas_min)      || DEFAULT_ROAS_MIN,
-      }
-    }
-  } catch { /* table may not exist yet */ }
-  return { breakeven_cpa: DEFAULT_BREAKEVEN_CPA, roas_min: DEFAULT_ROAS_MIN }
-}
 
 // -- Helpers ------------------------------------------------------
 function fmt(str: string | null | undefined): number | null {

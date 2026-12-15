@@ -3,6 +3,33 @@ import { NextResponse, type NextRequest } from 'next/server'
 
 const CAMBIOS_HOST_PREFIX = 'cambios.'
 
+// Endpoints /api accesibles sin sesión. Cada uno se protege por su cuenta:
+// - tn-webhook: firma HMAC de Tiendanube
+// - tn-callback: intercambio OAuth (necesita el code de TN)
+// - health / version: monitoreo
+// - cambios/*: portal público de cambios (submit, lookup, receipt, status) + login/admin con cookie propia
+const PUBLIC_API_EXACT = new Set(['/api/tn-webhook', '/api/tn-callback', '/api/health', '/api/version'])
+
+function isPublicApi(pathname: string): boolean {
+  return PUBLIC_API_EXACT.has(pathname) || pathname.startsWith('/api/cambios/')
+}
+
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
+// Llamadas servidor→servidor (webhook → sync, cron externo): x-cron-secret o Authorization: Bearer
+function hasValidCronSecret(request: NextRequest): boolean {
+  const secret = process.env.CRON_SECRET
+  if (!secret) return false
+  const bearer = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+  const header = request.headers.get('x-cron-secret') || ''
+  return safeEqual(bearer, secret) || safeEqual(header, secret)
+}
+
 export async function middleware(request: NextRequest) {
   // Subdominio público de cambios (cambios.foreverbasics.com.ar): solo el portal, nada del dashboard
   const host = (request.headers.get('host') || '').toLowerCase()
@@ -42,8 +69,15 @@ export async function middleware(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   const { pathname } = request.nextUrl
 
-  // Rutas públicas: landing estática de Faro + API + portal de cambios (sin auth)
-  if (pathname === '/landing.html' || pathname.startsWith('/api') || pathname === '/cambios' || pathname.startsWith('/cambios/')) {
+  // API: requiere sesión, salvo endpoints públicos por diseño (webhooks, OAuth, health,
+  // portal de cambios con auth propia) o llamadas internas/cron con CRON_SECRET.
+  if (pathname.startsWith('/api')) {
+    if (isPublicApi(pathname) || hasValidCronSecret(request) || user) return response
+    return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  }
+
+  // Rutas públicas: landing estática de Faro + portal de cambios (sin auth)
+  if (pathname === '/landing.html' || pathname === '/cambios' || pathname.startsWith('/cambios/')) {
     return response
   }
 

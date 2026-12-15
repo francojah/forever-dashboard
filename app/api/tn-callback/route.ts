@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { requireAuth } from '@/lib/auth'
+
+const escapeHtml = (v: unknown) =>
+  String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 
 const APP_ID     = process.env.TIENDANUBE_APP_ID || '30221'
 const APP_SECRET = process.env.TIENDANUBE_CLIENT_SECRET!
@@ -52,6 +56,12 @@ export async function GET(req: NextRequest) {
       } catch { /* ignore if table doesn't exist */ }
     }
 
+    // El token solo se muestra si quien instala tiene sesión en el dashboard;
+    // en cualquier otro caso se enmascara (ya quedó guardado en Supabase).
+    const session = await requireAuth()
+    const canSeeToken = !(session instanceof NextResponse)
+    const tokenText = canSeeToken ? escapeHtml(access_token) : `••••••••${escapeHtml(String(access_token).slice(-4))}`
+
     // Show success page with the credentials
     return new NextResponse(
       `<html>
@@ -62,12 +72,12 @@ export async function GET(req: NextRequest) {
         
         <div style="background:#f4f4f5;border-radius:8px;padding:20px;margin:20px 0">
           <p style="margin:0 0 8px"><strong>TIENDANUBE_USER_ID</strong></p>
-          <code style="font-size:16px;background:#e4e4e7;padding:8px 12px;border-radius:4px;display:block">${user_id}</code>
+          <code style="font-size:16px;background:#e4e4e7;padding:8px 12px;border-radius:4px;display:block">${escapeHtml(user_id)}</code>
         </div>
         
         <div style="background:#f4f4f5;border-radius:8px;padding:20px;margin:20px 0">
           <p style="margin:0 0 8px"><strong>TIENDANUBE_ACCESS_TOKEN</strong></p>
-          <code style="font-size:16px;background:#e4e4e7;padding:8px 12px;border-radius:4px;display:block">${access_token}</code>
+          <code style="font-size:16px;background:#e4e4e7;padding:8px 12px;border-radius:4px;display:block">${tokenText}</code>
         </div>
 
         <div style="background:#fefce8;border:1px solid #fde68a;border-radius:8px;padding:16px;margin:20px 0">
@@ -96,7 +106,7 @@ export async function GET(req: NextRequest) {
     return new NextResponse(
       `<html><body style="font-family:sans-serif;padding:40px">
         <h2>Error al obtener el token</h2>
-        <pre style="background:#fee2e2;padding:16px;border-radius:8px">${msg}</pre>
+        <pre style="background:#fee2e2;padding:16px;border-radius:8px">${escapeHtml(msg)}</pre>
         <p>Revisa que el Client Secret este bien configurado en las variables de entorno de Vercel.</p>
       </body></html>`,
       { headers: { 'Content-Type': 'text/html' } }

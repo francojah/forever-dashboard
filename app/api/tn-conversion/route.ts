@@ -15,37 +15,19 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { argentinaDateStr } from '@/lib/dates'
+import { resolveTNCredentials } from '@/lib/tnCredentials'
 
 export const dynamic = 'force-dynamic'
+export const maxDuration = 60
 
-const TN_API       = 'https://api.tiendanube.com/v1'
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
+const TN_API = 'https://api.tiendanube.com/v1'
+const MAX_PAGES = 100  // tope de seguridad: 100 × 200 = 20.000 registros por consulta
 
 const TN_HEADERS = (token: string) => ({
   'Authentication': `bearer ${token}`,
   'User-Agent': 'ForeverDashboard/1.0 (francojah@gmail.com)',
 })
-
-async function getTNCredentials() {
-  try {
-    const sb = createClient(SUPABASE_URL, SUPABASE_KEY)
-    const { data } = await sb.from('app_config').select('value').eq('key', 'tiendanube_credentials').single()
-    if (data?.value?.access_token && data?.value?.user_id) {
-      return { token: data.value.access_token, userId: String(data.value.user_id) }
-    }
-  } catch { /* fallback to env */ }
-  const token  = process.env.TIENDANUBE_ACCESS_TOKEN ?? process.env.TN_ACCESS_TOKEN
-  const userId = process.env.TIENDANUBE_USER_ID      ?? process.env.TN_STORE_ID
-  if (!token || !userId) throw new Error('Credenciales Tiendanube no configuradas')
-  return { token, userId }
-}
-
-function argentinaDateStr(date: Date): string {
-  const ms = date.getTime() - 3 * 60 * 60 * 1000
-  return new Date(ms).toISOString().split('T')[0]
-}
 
 function getRange(period: string): { start: Date; end: Date; daysBack: number } {
   const now     = new Date()
@@ -79,7 +61,7 @@ async function fetchAll<T>(
 ): Promise<T[]> {
   const all: T[] = []
   let page = 1
-  while (true) {
+  while (page <= MAX_PAGES) {
     const sep = url.includes('?') ? '&' : '?'
     const res = await fetch(`${url}${sep}per_page=200&page=${page}`, {
       headers: TN_HEADERS(token),
@@ -106,7 +88,9 @@ async function fetchAll<T>(
 export async function GET(req: NextRequest) {
   try {
     const period = req.nextUrl.searchParams.get('period') ?? '7d'
-    const { token, userId } = await getTNCredentials()
+    const creds = await resolveTNCredentials()
+    if (!creds) throw new Error('Credenciales Tiendanube no configuradas')
+    const { token, userId } = creds
     const { start, end, daysBack } = getRange(period)
 
     const created_at_min = start.toISOString()
@@ -169,6 +153,9 @@ export async function GET(req: NextRequest) {
       checkout_conversion,      // null when period > 30 days (no abandoned data)
       abandonment_rate,
       visits_available: false,  // TN API does not expose traffic/session data
+    }, {
+      // Cache privado del navegador: cambiar de período y volver no re-pagina toda la API de TN
+      headers: { 'Cache-Control': 'private, max-age=300' },
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Error'

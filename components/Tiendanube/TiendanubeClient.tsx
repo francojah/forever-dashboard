@@ -69,15 +69,22 @@ export default function TiendanubeClient({ tnSnapshot, metaSnapshot }: Props) {
   const [expandedProduct, setExpandedProduct] = useState<number | null>(null)
   const [convData, setConvData] = useState<ConvData | null>(null)
   const [convLoading, setConvLoading] = useState(false)
+  const [convError, setConvError] = useState<string | null>(null)
 
   useEffect(() => {
+    const ctrl = new AbortController()
     setConvLoading(true)
     setConvData(null)
-    fetch(`/api/tn-conversion?period=${period}`)
+    setConvError(null)
+    fetch(`/api/tn-conversion?period=${period}`, { signal: ctrl.signal })
       .then(r => r.json())
-      .then((d: (ConvData & { error?: string })) => { if (!d.error) setConvData(d) })
-      .catch(() => {})
-      .finally(() => setConvLoading(false))
+      .then((d: (ConvData & { error?: string })) => {
+        if (d.error) setConvError(d.error)
+        else setConvData(d)
+      })
+      .catch(e => { if (e?.name !== 'AbortError') setConvError('No se pudo conectar con el servidor') })
+      .finally(() => { if (!ctrl.signal.aborted) setConvLoading(false) })
+    return () => ctrl.abort()
   }, [period])
 
   const tn   = getSummary(tnSnapshot, period)
@@ -312,7 +319,9 @@ export default function TiendanubeClient({ tnSnapshot, metaSnapshot }: Props) {
               </div>
             ) : (
               <div className="bg-gray-50 dark:bg-zinc-800/40 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700 p-4 text-center">
-                <p className="text-sm text-gray-400 dark:text-zinc-500">No se pudieron cargar las métricas de conversión</p>
+                <p className="text-sm text-gray-500 dark:text-zinc-400" role="alert">
+                  No se pudieron cargar las métricas de conversión{convError ? `: ${convError}` : ''}
+                </p>
               </div>
             )}
 

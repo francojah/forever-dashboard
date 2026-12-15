@@ -12,6 +12,9 @@ jobs:
     name: Sync data to Supabase
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # true solo si los secrets de Tiendanube están cargados (el sync de TN se salta si no)
+      HAS_TN: ${{ secrets.TIENDANUBE_USER_ID != '' && secrets.TIENDANUBE_ACCESS_TOKEN != '' }}
 
     steps:
       - name: Checkout repo
@@ -36,7 +39,8 @@ jobs:
         run: node scripts/sync-meta.js
 
       - name: Run Tiendanube sync
-        if: ${{ env.TIENDANUBE_USER_ID != '' }}
+        # `secrets` no se puede usar en `if`; se evalúa contra una variable de job (ver `env` abajo).
+        if: ${{ env.HAS_TN == 'true' }}
         env:
           TIENDANUBE_USER_ID:        ${{ secrets.TIENDANUBE_USER_ID }}
           TIENDANUBE_ACCESS_TOKEN:   ${{ secrets.TIENDANUBE_ACCESS_TOKEN }}
@@ -47,4 +51,13 @@ jobs:
 
       - name: Notify on failure
         if: failure()
-        run: echo "::error::El sync falló. Revisar logs arriba."
+        env:
+          SYNC_ALERT_WEBHOOK: ${{ secrets.SYNC_ALERT_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          echo "::error::El sync falló. Revisar logs arriba."
+          if [ -n "$SYNC_ALERT_WEBHOOK" ]; then
+            MSG="Forever Dashboard: falló el sync de Meta/Tiendanube. $RUN_URL"
+            curl -fsS -X POST -H 'Content-Type: application/json' \
+              -d "{\"text\":\"$MSG\",\"content\":\"$MSG\"}" "$SYNC_ALERT_WEBHOOK" || true
+          fi

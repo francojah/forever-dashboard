@@ -261,7 +261,7 @@ export default function DashboardClient({ snapshot, tnSnapshot, prevSnapshot, hi
       const unitCost   = Number(d.unit_cost_default  ?? DEF_UNIT_COST)
       const unitsOrd   = Number(d.units_per_order    ?? DEF_UNITS_PER_ORDER)
       const shipPct    = Number(d.shipping_pct       ?? DEF_SHIPPING_PCT * 100) / 100
-      const platPct    = Number(d.tn_commission_pct  ?? DEF_PLATFORM_PCT * 100) / 100
+      const platPct    = (Number(d.tn_commission_pct ?? DEF_PLATFORM_PCT * 100) + Number(d.processing_fee_pct ?? 0)) / 100
       const packaging  = Number(d.packaging_per_order ?? DEF_PACKAGING)
       const bkCpa      = Number(d.breakeven_cpa      ?? 0)
       const costPerOrd = Math.round(unitsOrd * unitCost + (shipPct + platPct) * AOV_DEFAULT + packaging)
@@ -291,15 +291,17 @@ export default function DashboardClient({ snapshot, tnSnapshot, prevSnapshot, hi
     }
     const tnPeriod = periodMap[period]
     if (!tnPeriod) { setConvConversion(null); return }
+    const ctrl = new AbortController()
     setConvLoading(true)
     setConvConversion(null)
-    fetch(`/api/tn-conversion?period=${tnPeriod}`)
+    fetch(`/api/tn-conversion?period=${tnPeriod}`, { signal: ctrl.signal })
       .then(r => r.json())
       .then((d: { checkout_conversion?: number | null; error?: string }) => {
         if (!d.error && d.checkout_conversion != null) setConvConversion(d.checkout_conversion)
       })
-      .catch(() => {})
-      .finally(() => setConvLoading(false))
+      .catch(() => { /* KPI queda en "—"; no es crítico para el resto del dashboard */ })
+      .finally(() => { if (!ctrl.signal.aborted) setConvLoading(false) })
+    return () => ctrl.abort()
   }, [period])
 
   // ── Auto-polling every 3 min ──────────────────────────────────────

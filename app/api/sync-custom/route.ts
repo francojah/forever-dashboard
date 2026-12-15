@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
+import { getThresholds } from '@/lib/thresholds'
+
+export const maxDuration = 60   // paginación de APIs externas: más de los 10s por defecto
 
 const META_TOKEN = process.env.META_ACCESS_TOKEN!
 const ACCOUNT_ID = process.env.META_ACCOUNT_ID || 'act_1614288152915913'
@@ -11,23 +14,6 @@ const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
 
 const PURCHASE_TYPES = ['omni_purchase', 'purchase', 'offsite_conversion.fb_pixel_purchase']
 const INSIGHT_FIELDS = 'spend,impressions,clicks,ctr,actions,purchase_roas'
-
-// ── Settings dinámicos desde Supabase ──────────────────────────────
-async function getThresholds(supabase: SupabaseClient) {
-  try {
-    const { data } = await supabase.from('app_settings').select('key, value')
-    const map: Record<string, number> = {}
-    ;(data || []).forEach(({ key, value }: { key: string; value: unknown }) => {
-      map[key] = typeof value === 'number' ? value : parseFloat(String(value))
-    })
-    return {
-      breakeven_cpa: map.breakeven_cpa ?? 30462,
-      roas_min:      map.roas_min      ?? 1.77,
-    }
-  } catch {
-    return { breakeven_cpa: 30462, roas_min: 1.77 }
-  }
-}
 
 // ── TN credential resolver: Supabase first, env vars fallback ──────
 async function getTNCredentials(supabase: SupabaseClient): Promise<{ token: string; userId: string } | null> {

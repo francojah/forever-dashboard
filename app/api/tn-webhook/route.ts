@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { createHmac, timingSafeEqual } from 'crypto'
+import { resolveTNCredentials } from '@/lib/tnCredentials'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -7,9 +9,25 @@ const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
 // Tiendanube fires: order/paid, order/cancelled, order/created
 // Payload: { event: 'order/paid', store_id: number, id: number }
 
+// Firma de TN: HMAC-SHA256 (hex) del body crudo con el client secret de la app,
+// en el header `x-linkedstore-hmac-sha256`.
+function validSignature(rawBody: string, signature: string | null): boolean {
+  const secret = process.env.TIENDANUBE_CLIENT_SECRET
+  if (!secret || !signature) return false
+  const expected = createHmac('sha256', secret).update(rawBody).digest('hex')
+  const a = Buffer.from(expected)
+  const b = Buffer.from(signature.trim().toLowerCase())
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json() as {
+    const rawBody = await req.text()
+    if (!validSignature(rawBody, req.headers.get('x-linkedstore-hmac-sha256'))) {
+      return NextResponse.json({ ok: false, error: 'invalid signature' }, { status: 401 })
+    }
+
+    const body = JSON.parse(rawBody) as {
       event?: string
       store_id?: number
       id?: number
@@ -22,27 +40,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, skipped: true, reason: 'not order/paid' })
     }
 
+    const creds = await resolveTNCredentials()
+    if (!creds) {
+      return NextResponse.json({ ok: false, error: 'No TN credentials' }, { status: 500 })
+    }
+
     // Validate that the store matches our store
-    const expectedStoreId = Number(process.env.TIENDANUBE_USER_ID || 4250257)
-    if (store_id && store_id !== expectedStoreId) {
+    const expectedStoreId = creds.userId
+    if (store_id && String(store_id) !== expectedStoreId) {
       return NextResponse.json({ ok: false, error: 'store mismatch' }, { status: 403 })
     }
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
-
-    // Get TN access token from Supabase
-    const { data: tokenData } = await supabase
-      .from('app_config')
-      .select('value')
-      .eq('key', 'tiendanube_token')
-      .single()
-
-    const accessToken = (tokenData?.value as { access_token?: string } | null)?.access_token
-      || process.env.TIENDANUBE_ACCESS_TOKEN
-
-    if (!accessToken) {
-      return NextResponse.json({ ok: false, error: 'No TN token' }, { status: 500 })
-    }
+    const accessToken = creds.token
 
     // Fetch the order from TN API
     const orderRes = await fetch(

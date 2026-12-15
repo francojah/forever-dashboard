@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
+export const maxDuration = 60   // paginación de APIs externas: más de los 10s por defecto
+
 const META_TOKEN   = process.env.META_ACCESS_TOKEN!
 const ACCOUNT_ID   = process.env.META_ACCOUNT_ID || 'act_1614288152915913'
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!

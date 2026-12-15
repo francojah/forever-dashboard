@@ -76,6 +76,7 @@ export default function AppShell({ children, userEmail }: { children: React.Reac
             <img
               src="https://acdn-us.mitiendanube.com/stores/004/250/257/themes/common/logo-1587041462-1768339200-c3f713972515246e9c2f02029356d7da1768339200-480-0.webp"
               alt="Forever Basics"
+              onError={e => { e.currentTarget.style.display = 'none' }}
               className="h-6 object-contain dark:invert"
             />
           )}

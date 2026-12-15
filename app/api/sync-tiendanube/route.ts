@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
+import { argentinaDateStr } from '@/lib/dates'
+
+export const maxDuration = 60   // paginación de APIs externas: más de los 10s por defecto
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -22,11 +25,6 @@ async function getCredentials(supabase: SupabaseClient): Promise<{ token: string
   const userId = process.env.TIENDANUBE_USER_ID
   if (!token || !userId) throw new Error('TIENDANUBE_ACCESS_TOKEN o TIENDANUBE_USER_ID no están configurados')
   return { token, userId }
-}
-
-function argentinaDateStr(date: Date): string {
-  const ms = date.getTime() - 3 * 60 * 60 * 1000
-  return new Date(ms).toISOString().split('T')[0]
 }
 
 function getRange(preset: string) {

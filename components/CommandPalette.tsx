@@ -14,11 +14,24 @@ interface Item {
 }
 
 const NAV_ITEMS: Item[] = [
-  { id: 'dashboard',    label: 'Dashboard',          sub: 'Vista general',          icon: '⚡', href: '/',            group: 'Navegación' },
-  { id: 'campanias',   label: 'Campañas',            sub: 'Ad sets y creativos',    icon: '📢', href: '/campanias',   group: 'Navegación' },
-  { id: 'inteligencia',label: 'Inteligencia IA',     sub: 'Análisis y predicciones',icon: '🤖', href: '/inteligencia',group: 'Navegación' },
-  { id: 'competencia', label: 'Competencia',         sub: 'Meta Ad Library',        icon: '🔍', href: '/competencia', group: 'Navegación' },
-  { id: 'config',      label: 'Configuración',       sub: 'Tokens y conexiones',    icon: '⚙️', href: '/settings',    group: 'Navegación' },
+  { id: 'dashboard',   label: 'Dashboard',     sub: 'Vista general',              icon: '⚡', href: '/',                group: 'Navegación' },
+  { id: 'tiendanube',  label: 'Tiendanube',    sub: 'Ventas, clientes, conversión', icon: '🛍️', href: '/tiendanube',     group: 'Navegación' },
+  { id: 'balance',     label: 'Balance',       sub: 'P&L mensual y anual',        icon: '💰', href: '/balance',         group: 'Navegación' },
+  { id: 'negocio',     label: 'Negocio',       sub: 'Salud del negocio',          icon: '🩺', href: '/negocio',         group: 'Navegación' },
+  { id: 'analytics',   label: 'Analítica',     sub: 'Productos y clientes',       icon: '📊', href: '/analytics',       group: 'Navegación' },
+  { id: 'cambios',     label: 'Cambios',       sub: 'Gestión de cambios',         icon: '🔁', href: '/gestion-cambios', group: 'Navegación' },
+  { id: 'campanias',   label: 'Campañas',      sub: 'Ad sets y creativos',        icon: '📢', href: '/campanias',       group: 'Navegación' },
+  { id: 'creativos',   label: 'Creativos',     sub: 'Análisis de creativos con IA',        icon: '🎨', href: '/creativos',       group: 'Navegación' },
+  { id: 'competencia', label: 'Competencia',   sub: 'Meta Ad Library',            icon: '🔍', href: '/competencia',     group: 'Navegación' },
+  { id: 'resumen',     label: 'Resumen IA',    sub: 'Análisis y predicciones',    icon: '🤖', href: '/resumen',         group: 'Navegación' },
+  { id: 'assistant',   label: 'AI Assistant',  sub: 'Preguntale a tus datos',     icon: '💬', href: '/assistant',       group: 'Navegación' },
+  { id: 'historico',   label: 'Historial',     sub: 'Historial de métricas',           icon: '🕘', href: '/historico',       group: 'Navegación' },
+  { id: 'presupuesto', label: 'Presupuesto',   sub: 'Optimizador de presupuesto',      icon: '🧮', href: '/presupuesto',     group: 'Navegación' },
+  { id: 'alertas',     label: 'Alertas',       sub: 'Alertas de campañas',  icon: '🚨', href: '/alertas',         group: 'Navegación' },
+  { id: 'leads',       label: 'Leads',         sub: 'Leads captados',   icon: '👥', href: '/leads',           group: 'Navegación' },
+  { id: 'eventos',     label: 'Eventos',       sub: 'Calendario ecommerce Argentina',       icon: '📌', href: '/eventos',         group: 'Navegación' },
+  { id: 'ideas',       label: 'Ideas',         sub: 'Ideas IA para creativos',         icon: '💡', href: '/ideas',           group: 'Navegación' },
+  { id: 'config',      label: 'Configuración', sub: 'Tokens y conexiones',        icon: '⚙️', href: '/settings',        group: 'Navegación' },
 ]
 
 const ACTION_ITEMS: Item[] = [

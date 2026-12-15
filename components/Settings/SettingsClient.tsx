@@ -9,6 +9,7 @@ interface Settings {
   roas_min:             number
   roas_scale:           number
   tn_commission_pct:    number
+  processing_fee_pct:   number
   shipping_pct:         number
   cuotas_cost_pct:      number
   card_sales_pct:       number
@@ -601,6 +602,13 @@ export default function SettingsClient({ initialSettings }: Props) {
               suffix="%" step={0.1}
               value={settings.tn_commission_pct}
               onChange={v => handleChange('tn_commission_pct', v)}
+            />
+            <FieldRow
+              label="Fee de procesamiento (%)"
+              desc="Costo del medio de pago (Pago Nube / MercadoPago) sobre cada venta, sin contar cuotas. Está en el detalle de cada pedido como «Costo de procesamiento»."
+              suffix="%" step={0.1}
+              value={settings.processing_fee_pct}
+              onChange={v => handleChange('processing_fee_pct', v)}
             />
             <FieldRow
               label="Gastos de Envío (% ventas)"
