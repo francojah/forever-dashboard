@@ -280,7 +280,7 @@ export default function Home(p: {
           <div className="mt-6 md:mt-0 divide-y divide-[#E2DCCF] border-y border-[#E2DCCF]">
             <Faq q="¿Dónde encuentro el número de orden?">En el mail de confirmación de tu compra, arriba de todo (por ejemplo, #1351).</Faq>
             <Faq q="¿Cuánto cuesta el cambio?">Pagás el envío del cambio, que depende de tu zona, y lo ves antes de confirmar. Si la prenda nueva cuesta más, abonás la diferencia. Si cuesta menos, la diferencia no se reintegra.</Faq>
-            <Faq q="¿Qué prendas no tienen cambio?">Ropa interior y accesorios, por higiene.</Faq>
+            <Faq q="¿Qué prendas no tienen cambio?">Ropa interior y accesorios, por higiene. Tampoco tienen cambio las prendas compradas a través de una promoción (por ejemplo, 3x2 o 6x4).</Faq>
             <Faq q="¿Cuándo sale mi prenda nueva?">Despachamos los cambios todos los lunes. En &quot;Seguir mi cambio&quot; ves en qué paso está.</Faq>
             <Faq q="Mi prenda vino con una falla, ¿qué hago?">Iniciá el cambio y elegí &quot;Vino con una falla&quot;. Si es otro motivo, escribinos por WhatsApp y lo resolvemos.</Faq>
           </div>
